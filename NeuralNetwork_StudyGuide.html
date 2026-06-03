@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LSTM Neural Network — Theory Study Guide</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #09080f;
+    --surface: #100e1a;
+    --surface2: #17142a;
+    --border: rgba(180,140,255,0.1);
+    --accent: #c084fc;
+    --accent2: #f472b6;
+    --accent3: #fbbf24;
+    --accent4: #67e8f9;
+    --text: #ede8f5;
+    --muted: #7a6f94;
+    --heading-font: 'Cormorant Garamond', Georgia, serif;
+    --body-font: 'Plus Jakarta Sans', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--body-font);
+    font-size: 16px;
+    line-height: 1.75;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 0%, rgba(168,85,247,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 100%, rgba(192,132,252,0.05) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    padding: 90px 40px 70px;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    top: -100px; right: -100px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(192,132,252,0.1) 0%, transparent 65%);
+    pointer-events: none;
+  }
+  .header-tag {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    border: 1px solid rgba(192,132,252,0.4);
+    padding: 4px 14px;
+    border-radius: 2px;
+    margin-bottom: 22px;
+    opacity: 0;
+    animation: fadeUp 0.6s 0.1s ease forwards;
+  }
+  header h1 {
+    font-family: var(--heading-font);
+    font-size: clamp(2.2rem, 5.5vw, 4rem);
+    font-weight: 700;
+    line-height: 1.08;
+    max-width: 820px;
+    opacity: 0;
+    animation: fadeUp 0.6s 0.25s ease forwards;
+  }
+  header h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+  .header-meta {
+    margin-top: 22px;
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+    opacity: 0;
+    animation: fadeUp 0.6s 0.4s ease forwards;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(9,8,15,0.93);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 40px;
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav a {
+    display: block;
+    padding: 14px 15px;
+    font-size: 11.5px;
+    font-family: var(--mono);
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  nav a:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* ── LAYOUT ── */
+  main {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 64px 40px 120px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── SECTIONS ── */
+  section {
+    margin-bottom: 84px;
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  section.visible { opacity: 1; transform: none; }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+    opacity: 0.8;
+  }
+
+  h2 {
+    font-family: var(--heading-font);
+    font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+    font-weight: 700;
+    margin-bottom: 30px;
+    position: relative;
+    padding-left: 22px;
+  }
+  h2::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 8px;
+    width: 4px; height: calc(100% - 12px);
+    background: linear-gradient(180deg, var(--accent), rgba(192,132,252,0.2));
+    border-radius: 2px;
+  }
+
+  h3 {
+    font-family: var(--heading-font);
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #d8b4fe;
+    margin: 34px 0 12px;
+    letter-spacing: 0.2px;
+  }
+
+  p { margin-bottom: 16px; color: #c4bcda; }
+  strong { color: var(--text); font-weight: 600; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 28px 32px;
+    margin-bottom: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+  .card.pink::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .card.yellow::before { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .card.cyan::before { background: linear-gradient(90deg, var(--accent4), transparent); }
+
+  /* ── FORMULA ── */
+  .formula {
+    background: var(--surface2);
+    border: 1px solid rgba(192,132,252,0.2);
+    border-left: 3px solid var(--accent);
+    border-radius: 4px;
+    padding: 18px 24px;
+    margin: 20px 0;
+    font-family: var(--mono);
+    font-size: 14px;
+    color: #e9d5ff;
+    overflow-x: auto;
+    line-height: 1.7;
+  }
+  .formula .comment {
+    color: var(--muted);
+    font-size: 12px;
+    display: block;
+    margin-top: 8px;
+    font-family: var(--body-font);
+    font-style: italic;
+  }
+
+  /* ── PIPELINE ── */
+  .pipeline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0;
+    margin: 28px 0;
+    align-items: stretch;
+  }
+  .pipe-step {
+    flex: 1;
+    min-width: 100px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 18px 14px;
+    text-align: center;
+    position: relative;
+    transition: background 0.2s;
+  }
+  .pipe-step:hover { background: var(--surface2); }
+  .pipe-step:not(:last-child)::after {
+    content: '→';
+    position: absolute;
+    right: -14px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--accent);
+    font-size: 18px;
+    z-index: 2;
+    background: var(--bg);
+    padding: 2px 3px;
+  }
+  .pipe-step .num { font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: 2px; display: block; margin-bottom: 6px; }
+  .pipe-step .label { font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.3; }
+  .pipe-step .sub { font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+
+  /* ── LSTM GATE VISUAL ── */
+  .gate-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin: 20px 0;
+  }
+  .gate-card {
+    background: var(--surface2);
+    border: 1px solid rgba(192,132,252,0.15);
+    border-radius: 8px;
+    padding: 20px 18px;
+    text-align: center;
+  }
+  .gate-icon { font-size: 1.8rem; margin-bottom: 8px; display: block; }
+  .gate-name { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; display: block; margin-bottom: 8px; }
+  .gate-desc { font-size: 13px; color: #b0a8c8; line-height: 1.5; }
+
+  /* ── Q&A ACCORDION ── */
+  .qa-block {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .qa-q {
+    padding: 16px 20px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    background: var(--surface);
+    transition: background 0.2s;
+    user-select: none;
+  }
+  .qa-q:hover { background: var(--surface2); }
+  .qa-q .qmark { font-family: var(--mono); font-size: 11px; color: var(--accent); font-weight: 600; flex-shrink: 0; margin-top: 3px; }
+  .qa-q .qtext { font-weight: 500; font-size: 14.5px; flex: 1; }
+  .qa-q .toggle { font-size: 18px; color: var(--muted); flex-shrink: 0; transition: transform 0.3s, color 0.3s; }
+  .qa-block.open .qa-q .toggle { transform: rotate(45deg); color: var(--accent); }
+  .qa-a { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; background: var(--surface2); }
+  .qa-block.open .qa-a { max-height: 700px; }
+  .qa-a-inner { padding: 20px 24px; font-size: 14.5px; color: #bfb8d4; }
+  .qa-a-inner p { margin-bottom: 10px; }
+  .qa-a-inner p:last-child { margin-bottom: 0; }
+  .qa-a-inner ul { padding-left: 20px; color: #bfb8d4; }
+  .qa-a-inner ul li { margin-bottom: 6px; }
+  .qa-a-inner ul li::marker { color: var(--accent); }
+
+  /* ── TABLE ── */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 20px 0; }
+  th { background: var(--surface2); color: var(--accent); font-family: var(--mono); font-size: 10.5px; letter-spacing: 1.5px; text-transform: uppercase; padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--border); color: #bfb8d4; vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(192,132,252,0.03); }
+
+  /* ── HIGHLIGHT ── */
+  .highlight {
+    background: rgba(192,132,252,0.07);
+    border: 1px solid rgba(192,132,252,0.22);
+    border-radius: 8px;
+    padding: 18px 22px;
+    margin: 20px 0;
+  }
+  .highlight.warn { background: rgba(244,114,182,0.06); border-color: rgba(244,114,182,0.25); }
+  .highlight.info { background: rgba(103,232,249,0.05); border-color: rgba(103,232,249,0.2); }
+  .highlight .hl-title { font-family: var(--mono); font-size: 10.5px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .highlight.warn .hl-title { color: var(--accent2); }
+  .highlight.info .hl-title { color: var(--accent4); }
+
+  /* ── GRID ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+
+  /* ── METRICS ── */
+  .metrics { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+  .metric {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 22px;
+    text-align: center;
+    flex: 1;
+    min-width: 100px;
+  }
+  .metric .val { font-family: var(--mono); font-size: 1.7rem; font-weight: 600; color: var(--accent); display: block; }
+  .metric .lbl { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+  /* ── LAYER DIAGRAM ── */
+  .arch-layers {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 20px 0;
+  }
+  .arch-layer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 20px;
+    position: relative;
+  }
+  .arch-layer.lstm-l { border-left: 3px solid var(--accent); }
+  .arch-layer.drop-l { border-left: 3px solid rgba(192,132,252,0.3); }
+  .arch-layer.dense-l { border-left: 3px solid var(--accent3); }
+  .arch-label { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--accent); min-width: 130px; }
+  .arch-label.dense { color: var(--accent3); }
+  .arch-label.drop { color: var(--muted); }
+  .arch-desc { font-size: 13.5px; color: #bfb8d4; }
+  .arch-arrow { text-align: center; color: var(--accent); font-size: 16px; opacity: 0.5; margin-left: 20px; }
+
+  /* ── LIMITATION CARDS ── */
+  .limit-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 16px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    border-radius: 8px;
+    padding: 24px 28px;
+    margin-bottom: 14px;
+  }
+  .limit-num { font-family: var(--mono); font-size: 1.4rem; color: var(--accent2); font-weight: 700; line-height: 1; padding-top: 2px; }
+  .limit-title { font-weight: 600; font-size: 15px; color: var(--text); margin-bottom: 6px; }
+  .limit-desc { font-size: 13.5px; color: #a89fc0; margin-bottom: 10px; }
+  .fix-label { font-family: var(--mono); font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+  .fix-text { font-size: 13.5px; color: #bfb8d4; }
+
+  /* ── WINDOW VIS ── */
+  .window-vis {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin: 16px 0;
+    flex-wrap: wrap;
+  }
+  .wv-box {
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .wv-input { background: rgba(192,132,252,0.15); border: 1px solid rgba(192,132,252,0.3); color: var(--accent); }
+  .wv-arrow { color: var(--muted); font-size: 18px; padding: 0 4px; }
+  .wv-target { background: rgba(244,114,182,0.15); border: 1px solid rgba(244,114,182,0.35); color: var(--accent2); }
+  .wv-label { font-family: var(--mono); font-size: 10px; color: var(--muted); text-align: center; margin-top: 6px; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  /* ── CODE INLINE ── */
+  code {
+    font-family: var(--mono);
+    background: var(--surface2);
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 12.5px;
+    color: #d8b4fe;
+  }
+
+  ul { padding-left: 20px; margin-bottom: 16px; color: #c4bcda; }
+  ul li { margin-bottom: 8px; }
+  ul li::marker { color: var(--accent); }
+
+  footer {
+    text-align: center;
+    padding: 40px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (max-width: 640px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .gate-grid { grid-template-columns: 1fr; }
+    .pipeline { flex-direction: column; }
+    .pipe-step:not(:last-child)::after { content: '↓'; right: 50%; transform: none; bottom: -18px; top: auto; }
+    main { padding: 40px 20px 80px; }
+    header { padding: 50px 20px 40px; }
+    nav { padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-tag">Neural Network — Theory Study Guide</div>
+  <h1>LSTM Forecasting of <em>Labor Market Trends</em></h1>
+  <div class="header-meta">Mendel University in Brno · FBE · 2025/2026 · LSTM + Time Series + Keras</div>
+</header>
+
+<nav>
+  <a href="#overview">Overview</a>
+  <a href="#lstm-theory">LSTM Theory</a>
+  <a href="#pipeline">Pipeline</a>
+  <a href="#eda">EDA &amp; Stationarity</a>
+  <a href="#transform">Data Transform</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#evaluation">Evaluation</a>
+  <a href="#limitations">Limitations</a>
+  <a href="#qa">Professor Q&amp;A</a>
+</nav>
+
+<main>
+
+  <!-- ══ SECTION 1 ══ -->
+  <section id="overview">
+    <div class="section-label">01 — What is the project</div>
+    <h2>Project Overview</h2>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-label">Input</div>
+        <p><strong>392 weekly observations</strong> of US unemployment rate from Jan 2020 to Apr 2026. A single univariate time series — no external features.</p>
+      </div>
+      <div class="card cyan">
+        <div class="section-label">Output</div>
+        <p><strong>4-week forward forecast</strong> of the unemployment rate (Apr 19 – May 10, 2026), plus per-week test-set predictions with MAE/RMSE evaluation.</p>
+      </div>
+    </div>
+
+    <p>This is a <strong>supervised regression</strong> task framed as a time series problem. The LSTM learns to predict the next week's unemployment rate given the 12 most recent weeks. The historical star rating of the Text Mining project has no analogue here — the model predicts a <em>continuous value</em>, not a class.</p>
+
+    <div class="highlight">
+      <div class="hl-title">Classification vs Regression — key difference from the Text Mining project</div>
+      <p>The Text Mining project output was a <strong>binary class</strong> (positive / negative). This project's output is a <strong>continuous number</strong> (e.g. 4.42% unemployment). The loss function, metrics, and evaluation strategy change entirely: cross-entropy → MSE; accuracy → MAE/RMSE.</p>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 2 ══ -->
+  <section id="lstm-theory">
+    <div class="section-label">02 — Core algorithm theory</div>
+    <h2>LSTM — How It Works</h2>
+
+    <p>LSTM (Long Short-Term Memory) is a type of <strong>Recurrent Neural Network (RNN)</strong>. Unlike a standard feedforward network that processes one input at a time with no memory, an LSTM processes a <strong>sequence</strong> of inputs and maintains an internal memory — the <strong>cell state</strong> — that flows across all time steps.</p>
+
+    <h3>Why not a standard RNN?</h3>
+    <p>Standard RNNs suffer from the <strong>vanishing gradient problem</strong>: during backpropagation through time, gradients shrink exponentially as they travel backwards through many steps. After only 5–10 steps, earlier inputs have negligible influence on the weights — the network effectively forgets them. Unemployment data has meaningful patterns spanning months, so this is fatal.</p>
+
+    <div class="formula">
+      Vanishing gradient: ∂L/∂W ∝ ∏ᵢ (∂hᵢ/∂hᵢ₋₁)  → 0  as sequence length grows
+      <span class="comment">Each partial derivative is ≤ 1; multiplying many together collapses toward zero</span>
+    </div>
+
+    <h3>The Three LSTM Gates</h3>
+    <p>LSTM solves the vanishing gradient problem by replacing the simple RNN cell with a <strong>gated cell</strong>. Three learnable gates control what information is kept, written, or read from the cell state:</p>
+
+    <div class="gate-grid">
+      <div class="gate-card">
+        <span class="gate-icon">🚪</span>
+        <span class="gate-name">Forget Gate</span>
+        <span class="gate-desc">Decides what to <strong>erase</strong> from cell state. Outputs 0 (forget completely) to 1 (keep fully) for each cell dimension.</span>
+      </div>
+      <div class="gate-card">
+        <span class="gate-icon">✏️</span>
+        <span class="gate-name">Input Gate</span>
+        <span class="gate-desc">Decides what <strong>new information</strong> to write into the cell state. A sigmoid selects which values to update; a tanh creates candidate values.</span>
+      </div>
+      <div class="gate-card">
+        <span class="gate-icon">📤</span>
+        <span class="gate-name">Output Gate</span>
+        <span class="gate-desc">Decides what to <strong>output</strong> as the hidden state hₜ — a filtered version of the cell state passed through tanh.</span>
+      </div>
+    </div>
+
+    <div class="formula">
+      fₜ = σ(Wf · [hₜ₋₁, xₜ] + bf)          ← forget gate
+      iₜ = σ(Wi · [hₜ₋₁, xₜ] + bi)           ← input gate
+      C̃ₜ = tanh(Wc · [hₜ₋₁, xₜ] + bc)        ← candidate cell values
+      Cₜ = fₜ ⊙ Cₜ₋₁ + iₜ ⊙ C̃ₜ              ← new cell state
+      oₜ = σ(Wo · [hₜ₋₁, xₜ] + bo)           ← output gate
+      hₜ = oₜ ⊙ tanh(Cₜ)                     ← hidden state output
+      <span class="comment">σ = sigmoid; ⊙ = element-wise multiplication; W = learned weight matrices; b = biases</span>
+    </div>
+
+    <h3>Why LSTM for unemployment forecasting?</h3>
+    <ul>
+      <li>Unemployment is <strong>autocorrelated</strong> over many weeks — this month's rate is strongly shaped by the past several months. LSTM's cell state carries this long-range signal.</li>
+      <li>The post-COVID spike and recovery is a <strong>non-linear trajectory</strong> that simple ARIMA models struggle to capture.</li>
+      <li>LSTM can model patterns at multiple time scales simultaneously via its stacked architecture.</li>
+    </ul>
+  </section>
+
+  <!-- ══ SECTION 3 ══ -->
+  <section id="pipeline">
+    <div class="section-label">03 — End-to-end flow</div>
+    <h2>Full Pipeline</h2>
+
+    <div class="pipeline">
+      <div class="pipe-step"><span class="num">01</span><span class="label">Raw CSV</span><span class="sub">392 weekly rows</span></div>
+      <div class="pipe-step"><span class="num">02</span><span class="label">Feature Select</span><span class="sub">date + unemployment_rate only</span></div>
+      <div class="pipe-step"><span class="num">03</span><span class="label">EDA + Decompose</span><span class="sub">ADF, ACF/PACF</span></div>
+      <div class="pipe-step"><span class="num">04</span><span class="label">Normalize</span><span class="sub">MinMaxScaler [0,1]</span></div>
+      <div class="pipe-step"><span class="num">05</span><span class="label">Sliding Window</span><span class="sub">12→1 sequences</span></div>
+      <div class="pipe-step"><span class="num">06</span><span class="label">Chronological Split</span><span class="sub">80% / 20%</span></div>
+      <div class="pipe-step"><span class="num">07</span><span class="label">LSTM Train</span><span class="sub">50 epochs, Adam</span></div>
+      <div class="pipe-step"><span class="num">08</span><span class="label">Evaluate + Forecast</span><span class="sub">MAE, RMSE, +4 weeks</span></div>
+    </div>
+
+    <div class="highlight info">
+      <div class="hl-title">Critical difference: time series vs standard ML split</div>
+      <p>In the Text Mining project, data could be shuffled randomly before splitting. Here, <strong>shuffling is forbidden</strong>. The test set must be the last 20% chronologically. Random shuffling would let the model "see" future data during training — a form of data leakage that inflates performance metrics unrealistically.</p>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 4 ══ -->
+  <section id="eda">
+    <div class="section-label">04 — Statistical analysis</div>
+    <h2>EDA, Stationarity &amp; Decomposition</h2>
+
+    <h3>Why do EDA before training?</h3>
+    <p>Neural networks learn from patterns in data. If you don't understand those patterns first, you cannot choose the right architecture, window size, or normalization strategy. EDA reveals whether the series is stationary, how far back autocorrelation extends, and what seasonal cycles exist.</p>
+
+    <h3>Augmented Dickey-Fuller (ADF) Test</h3>
+    <p>The ADF test checks whether a time series is <strong>stationary</strong> — meaning its statistical properties (mean, variance, autocorrelation) do not change over time.</p>
+
+    <div class="formula">
+      H₀ (null hypothesis): The series has a unit root → NON-stationary
+      H₁ (alternative):     The series is stationary
+      
+      Decision rule: if p-value &lt; 0.05 → reject H₀ → stationary
+      
+      Result here: ADF = -9.54,  p-value = 2.70e-16  ✓ Stationary
+      <span class="comment">p = 2.70×10⁻¹⁶ is essentially zero — overwhelming evidence of stationarity</span>
+    </div>
+
+    <div class="highlight">
+      <div class="hl-title">Why does stationarity matter for LSTM?</div>
+      <p>Non-stationary series have shifting means and variances, which means the patterns the model learns from past data may not hold in the future. Stationarity confirmation here means the model can generalize from the training window to unseen test data. If the series were non-stationary, differencing would be required first.</p>
+    </div>
+
+    <h3>ACF and PACF — What they reveal</h3>
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-label">ACF (Autocorrelation Function)</div>
+        <p>Measures correlation between the series and its own lagged values. <strong>Slow decay across all 50 lags</strong> indicates high persistence — the unemployment rate today is still correlated with rates from months ago.</p>
+      </div>
+      <div class="card pink">
+        <div class="section-label">PACF (Partial Autocorrelation)</div>
+        <p><strong>Sharp drop after lag 1</strong> suggests an AR(1) structure — most of the predictive signal comes from just one step back, after controlling for intermediate lags. This informed the choice of 12-step window.</p>
+      </div>
+    </div>
+
+    <h3>Time Series Decomposition</h3>
+    <p>The series is split into three additive components with a 52-week period:</p>
+    <table>
+      <thead><tr><th>Component</th><th>What it shows</th><th>Key finding</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Trend</strong></td><td>Long-run direction</td><td>COVID spike to ~15% in 2020; gradual decline to ~4–5% by 2026</td></tr>
+        <tr><td><strong>Seasonal</strong></td><td>Repeating annual cycle</td><td>±0.25% oscillation per year — regular hiring/layoff patterns</td></tr>
+        <tr><td><strong>Residual</strong></td><td>Unexplained noise</td><td>Large residuals in 2020 (COVID shock); near-zero afterwards — model cannot predict black swans</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ══ SECTION 5 ══ -->
+  <section id="transform">
+    <div class="section-label">05 — Preparing data for LSTM</div>
+    <h2>Data Transformation for LSTM</h2>
+
+    <h3>Step 1 — MinMax Normalization</h3>
+    <p>All values are scaled to the range [0, 1] using:</p>
+    <div class="formula">
+      x_scaled = (x - x_min) / (x_max - x_min)
+      <span class="comment">Unemployment rates 3%–15% compress into 0.0–1.0</span>
+    </div>
+    <p><strong>Why is this required for LSTM?</strong> LSTM uses <code>tanh</code> (output range -1 to 1) and <code>sigmoid</code> (output range 0 to 1) activations. Raw unemployment values like 14.7 would massively saturate these functions — the gradients would be near zero and the network would not learn. Normalization ensures inputs sit comfortably in the activations' sensitive region.</p>
+    <p>The scaler must be stored and used to <strong>inverse_transform</strong> predictions back to real % values before computing MAE/RMSE.</p>
+
+    <h3>Step 2 — Sliding Window (Sequence Construction)</h3>
+    <p>LSTM expects 3D input: <code>(samples, timesteps, features)</code>. A sliding window converts the 1D series into this format:</p>
+
+    <div class="window-vis">
+      <div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <div class="wv-box wv-input">t₁</div>
+          <div class="wv-box wv-input">t₂</div>
+          <div class="wv-box wv-input">t₃</div>
+          <div style="color:var(--muted);padding:0 2px;font-size:13px;">···</div>
+          <div class="wv-box wv-input">t₁₂</div>
+          <div class="wv-arrow">→</div>
+          <div class="wv-box wv-target">t₁₃</div>
+        </div>
+        <div class="wv-label">Window 1: X = [t₁…t₁₂], y = t₁₃</div>
+      </div>
+    </div>
+    <div class="window-vis">
+      <div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <div class="wv-box wv-input">t₂</div>
+          <div class="wv-box wv-input">t₃</div>
+          <div class="wv-box wv-input">t₄</div>
+          <div style="color:var(--muted);padding:0 2px;font-size:13px;">···</div>
+          <div class="wv-box wv-input">t₁₃</div>
+          <div class="wv-arrow">→</div>
+          <div class="wv-box wv-target">t₁₄</div>
+        </div>
+        <div class="wv-label">Window 2: X = [t₂…t₁₃], y = t₁₄  (slide by 1)</div>
+      </div>
+    </div>
+
+    <p>With 392 data points and a window of 12, we get <strong>380 samples</strong>. The final shape passed to Keras is <code>(380, 12, 1)</code> — 380 sequences, each 12 timesteps long, 1 feature per step.</p>
+
+    <div class="highlight warn">
+      <div class="hl-title">Why window = 12?</div>
+      <p>The PACF analysis showed significant autocorrelation decaying over roughly 12 steps. 12 weeks ≈ 3 months — long enough to capture quarterly labor market momentum without including so much history that early data overwhelms recent signals. This is an empirical choice informed by the EDA, not arbitrary.</p>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 6 ══ -->
+  <section id="architecture">
+    <div class="section-label">06 — Model design</div>
+    <h2>LSTM Architecture &amp; Training</h2>
+
+    <div class="arch-layers">
+      <div class="arch-layer lstm-l">
+        <span class="arch-label">LSTM Layer 1</span>
+        <span class="arch-desc">50 units, <code>return_sequences=True</code> — processes all 12 timesteps, outputs a (12 × 50) tensor so Layer 2 can learn patterns across the full sequence</span>
+      </div>
+      <div class="arch-arrow">↓</div>
+      <div class="arch-layer drop-l">
+        <span class="arch-label drop">Dropout 0.2</span>
+        <span class="arch-desc">Randomly zeroes 20% of neurons each training step — prevents overfitting by forcing the network to not rely on any single neuron</span>
+      </div>
+      <div class="arch-arrow">↓</div>
+      <div class="arch-layer lstm-l">
+        <span class="arch-label">LSTM Layer 2</span>
+        <span class="arch-desc">50 units, <code>return_sequences=False</code> (default) — reads the full sequence from Layer 1 and outputs a single 50-dimensional context vector</span>
+      </div>
+      <div class="arch-arrow">↓</div>
+      <div class="arch-layer drop-l">
+        <span class="arch-label drop">Dropout 0.2</span>
+        <span class="arch-desc">Second regularization layer after second LSTM</span>
+      </div>
+      <div class="arch-arrow">↓</div>
+      <div class="arch-layer dense-l">
+        <span class="arch-label dense">Dense (1)</span>
+        <span class="arch-desc">Single linear neuron — maps the 50-dim context vector to one scalar: the predicted unemployment rate (still normalized)</span>
+      </div>
+    </div>
+
+    <h3>Training Configuration</h3>
+    <table>
+      <thead><tr><th>Parameter</th><th>Value</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Optimizer</strong></td><td>Adam</td><td>Adaptive learning rate — handles sparse gradients well, converges faster than SGD on time series</td></tr>
+        <tr><td><strong>Loss</strong></td><td>MSE (Mean Squared Error)</td><td>Regression target; penalizes large errors more heavily than MAE</td></tr>
+        <tr><td><strong>Epochs</strong></td><td>50</td><td>Enough for convergence on 380 samples; monitored via val_loss</td></tr>
+        <tr><td><strong>Batch size</strong></td><td>32</td><td>Mini-batch gradient descent; balances speed vs gradient accuracy</td></tr>
+        <tr><td><strong>validation_data</strong></td><td>Test set</td><td>Monitor val_loss per epoch to detect overfitting early</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Why two stacked LSTM layers?</h3>
+    <p>The first LSTM layer learns <strong>low-level temporal patterns</strong> (e.g., week-to-week momentum). The second LSTM layer, receiving the sequence of hidden states from Layer 1, learns <strong>higher-order, longer-range patterns</strong> (e.g., multi-week trends). Stacking allows the model to represent more complex temporal hierarchies — comparable to how deep CNNs build from edges to objects.</p>
+  </section>
+
+  <!-- ══ SECTION 7 ══ -->
+  <section id="evaluation">
+    <div class="section-label">07 — Results</div>
+    <h2>Evaluation &amp; Forecasting</h2>
+
+    <div class="metrics">
+      <div class="metric"><span class="val">0.0788</span><span class="lbl">MAE (percentage points)</span></div>
+      <div class="metric"><span class="val">0.1055</span><span class="lbl">RMSE (percentage points)</span></div>
+      <div class="metric"><span class="val">50</span><span class="lbl">Training Epochs</span></div>
+      <div class="metric"><span class="val">4 wks</span><span class="lbl">Future Forecast Horizon</span></div>
+    </div>
+
+    <table>
+      <thead><tr><th>Metric</th><th>Formula</th><th>Interpretation here</th></tr></thead>
+      <tbody>
+        <tr><td><strong>MAE</strong></td><td><code>mean(|ŷ - y|)</code></td><td>On average predictions are off by only 0.079 percentage points — extremely precise for unemployment forecasting</td></tr>
+        <tr><td><strong>RMSE</strong></td><td><code>√mean((ŷ-y)²)</code></td><td>Larger errors penalized more; RMSE &gt; MAE reveals some larger spikes around volatile 2020 data</td></tr>
+        <tr><td><strong>Train loss ≈ Val loss</strong></td><td>Both MSE</td><td>Converging together over 50 epochs = no overfitting; model generalizes</td></tr>
+      </tbody>
+    </table>
+
+    <h3>4-Week Recursive Forecast</h3>
+    <p>The forecast uses an <strong>autoregressive strategy</strong>:</p>
+    <ol style="padding-left:20px;color:#c4bcda;margin-bottom:16px;">
+      <li style="margin-bottom:8px;">Take the last 12 real data points as the initial window</li>
+      <li style="margin-bottom:8px;">Predict step t+1</li>
+      <li style="margin-bottom:8px;">Append prediction to window, drop oldest value</li>
+      <li style="margin-bottom:8px;">Repeat for t+2, t+3, t+4</li>
+    </ol>
+    <p>Result: unemployment projected to rise from <strong>4.36% → 4.50%</strong> over April 19 – May 10, 2026.</p>
+    <div class="highlight warn">
+      <div class="hl-title">Error accumulation in recursive forecasting</div>
+      <p>Each step uses the previous step's <em>prediction</em> (not the real value) as input. Errors compound: small errors at t+1 become inputs for t+2, magnifying inaccuracies. The further ahead you forecast, the wider the uncertainty band. This is why the forecast is limited to just 4 weeks.</p>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 8 ══ -->
+  <section id="limitations">
+    <div class="section-label">08 — Critical analysis</div>
+    <h2>Limitations &amp; How to Fix Them</h2>
+
+    <div class="limit-card">
+      <div class="limit-num">01</div>
+      <div>
+        <div class="limit-title">Univariate Constraint</div>
+        <div class="limit-desc">The model only sees unemployment_rate history. The dataset likely contains other labor indicators (job openings, layoff counts, initial jobless claims) that are causally linked to unemployment but are completely ignored.</div>
+        <div class="fix-label">How to fix</div>
+        <div class="fix-text"><strong>Multivariate LSTM:</strong> Change input shape from <code>(batch, 12, 1)</code> to <code>(batch, 12, N)</code> where N = number of features. Each timestep now carries a vector of N economic indicators. The LSTM gates operate on the full feature vector, learning cross-variable dependencies.</div>
+      </div>
+    </div>
+
+    <div class="limit-card">
+      <div class="limit-num">02</div>
+      <div>
+        <div class="limit-title">Vulnerability to Black Swan Events</div>
+        <div class="limit-desc">The COVID-19 spike to 14.7% was completely unpredictable from prior unemployment data. The large residuals in 2020's decomposition confirm this. Any model trained on historical patterns cannot anticipate fundamentally novel shocks.</div>
+        <div class="fix-label">How to fix</div>
+        <div class="fix-text"><strong>(a) Anomaly detection layer</strong> — flag predictions outside a confidence interval for human review.<br><strong>(b) Exogenous shock variables</strong> — incorporate external event signals (pandemic indices, policy shocks) as additional input features.<br><strong>(c) Ensemble with rule-based systems</strong> — combine LSTM with expert economic judgment for tail-risk scenarios.</div>
+      </div>
+    </div>
+
+    <div class="limit-card">
+      <div class="limit-num">03</div>
+      <div>
+        <div class="limit-title">Fixed Sequence Length (12 weeks)</div>
+        <div class="limit-desc">The model can only "see" the last 3 months. Multi-year macroeconomic cycles (business cycles of 3–7 years) are invisible within this window.</div>
+        <div class="fix-label">How to fix</div>
+        <div class="fix-text"><strong>(a) Longer window</strong> — experiment with 26 or 52-week windows (6 months / 1 year).<br><strong>(b) Temporal attention</strong> — add an attention mechanism that learns which past timesteps matter most, rather than treating all 12 steps equally.<br><strong>(c) Transformer architecture</strong> — Temporal Fusion Transformers (TFT) handle very long sequences with positional encoding.</div>
+      </div>
+    </div>
+
+    <div class="limit-card">
+      <div class="limit-num">04</div>
+      <div>
+        <div class="limit-title">Scaler Leakage</div>
+        <div class="limit-desc">MinMaxScaler was fitted on the <em>entire dataset</em> (including test data) before the split. This means the scaler's min/max values are informed by future test data — a subtle form of data leakage. The test set's normalization uses information the model shouldn't have at training time.</div>
+        <div class="fix-label">How to fix</div>
+        <div class="fix-text"><strong>Correct pipeline order:</strong><br>1. Split data into train/test chronologically<br>2. Fit scaler on training data only: <code>scaler.fit(X_train)</code><br>3. Apply to both: <code>scaler.transform(X_train)</code>, <code>scaler.transform(X_test)</code><br>For a bounded, stable series like unemployment rate, the practical impact is minimal — but methodologically it matters.</div>
+      </div>
+    </div>
+
+    <div class="limit-card">
+      <div class="limit-num">05</div>
+      <div>
+        <div class="limit-title">Recursive Forecast Error Accumulation</div>
+        <div class="limit-desc">Each future step uses the previous prediction as input. Since the model was only trained on 1-step-ahead targets, multi-step forecasting compounds errors — each step is slightly wrong, and those errors feed into the next.</div>
+        <div class="fix-label">How to fix</div>
+        <div class="fix-text"><strong>(a) Direct multi-step forecasting</strong> — train the model to predict all 4 future steps simultaneously (change output Dense layer to Dense(4)). No compounding errors.<br><strong>(b) Seq2Seq with decoder</strong> — use an encoder-decoder LSTM where the decoder is specifically trained for multi-step rollouts.<br><strong>(c) Prediction intervals</strong> — use Monte Carlo Dropout to quantify uncertainty that grows with forecast horizon.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ SECTION 9 ══ -->
+  <section id="qa">
+    <div class="section-label">09 — Exam preparation</div>
+    <h2>Professor's Questions — Answered</h2>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">What is the vanishing gradient problem and how does LSTM solve it?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p>In standard RNNs, gradients are propagated backwards through time via the chain rule. Because each step multiplies by a partial derivative ≤ 1, the gradient shrinks exponentially over long sequences — after ~10 steps it's essentially zero. Early time steps cannot influence the weights.</p>
+        <p>LSTM solves this by introducing a <strong>cell state</strong> (Cₜ) that flows linearly through time, modified only by element-wise multiplication with gate values. The forget gate can set its value close to 1 (keep everything), allowing gradients to flow backward without vanishing. This is the "constant error carousel" — a dedicated path that avoids the multiplicative gradient collapse.</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">What exactly is the input and output shape of the LSTM in this project?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p><strong>Input shape:</strong> <code>(batch_size, 12, 1)</code> — each sample is a sequence of 12 timesteps, with 1 feature per timestep (the normalized unemployment rate). With batch_size=32, the model processes 32 such sequences at once.</p>
+        <p><strong>Layer 1 output:</strong> <code>(32, 12, 50)</code> — because <code>return_sequences=True</code>, the first LSTM outputs 50-dimensional hidden states for all 12 timesteps.</p>
+        <p><strong>Layer 2 output:</strong> <code>(32, 50)</code> — the second LSTM collapses the 12-step sequence into a single context vector.</p>
+        <p><strong>Dense output:</strong> <code>(32, 1)</code> — one predicted unemployment rate value per sequence in the batch, still in [0,1] normalized scale.</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">Why can't we randomly shuffle the data before splitting into train/test?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p>In standard classification (e.g., hotel reviews), each sample is independent. Shuffling is safe and even beneficial for preventing batch-order bias.</p>
+        <p>In time series, each data point is <strong>causally dependent on past values</strong>. If you shuffle, training samples may include data from 2025 while the "test" contains data from 2021. The model would then learn from data that chronologically follows the test period — observing the future during training. This is called <strong>temporal data leakage</strong> and would produce unrealistically optimistic metrics that don't reflect true predictive ability.</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">What does return_sequences=True do and why is it needed?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p>By default, an LSTM layer returns only the <strong>final hidden state</strong> hₜ (the output after processing the last timestep). This is a single vector.</p>
+        <p>When <code>return_sequences=True</code>, the LSTM returns <strong>all hidden states</strong> h₁, h₂, ..., h₁₂ — one per timestep. This is required when stacking LSTM layers, because the second LSTM needs a sequence as input, not a single vector. The second LSTM then summarizes this full sequence into a single context vector on its own. Without this flag, the stacked architecture would fail.</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">Why normalize data? What happens if you don't?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p>LSTM gates use sigmoid and tanh activations. Both are <strong>saturating</strong> functions — they produce near-zero gradients for very large or very small inputs. Raw unemployment values (3–15) fed into a tanh would push outputs to ±1 immediately, and gradients would vanish. The network could not learn meaningfully.</p>
+        <p>Normalization to [0,1] ensures inputs fall in the linear region of these activations, where gradients are meaningful and learning is stable. It also prevents features with large absolute values from dominating those with smaller values (relevant in multivariate settings).</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">What does the ADF test null hypothesis say, and what does the p-value of 2.70e-16 mean?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p>The <strong>null hypothesis (H₀)</strong> of the ADF test is that the series has a <em>unit root</em> — i.e., it is non-stationary (has a drifting mean or changing variance).</p>
+        <p>A p-value of 2.70×10⁻¹⁶ means that if H₀ were true, there would be a 2.70×10⁻¹⁶ probability of observing a test statistic this extreme by chance. This is effectively zero — we reject H₀ with overwhelming confidence. The series is stationary: its mean and variance are stable over time, which is a favorable property for the LSTM to learn consistent patterns.</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">What is Dropout and why is it used after each LSTM layer?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p>Dropout is a regularization technique that <strong>randomly deactivates a fraction of neurons</strong> (here 20%) during each forward pass of training. Different neurons are dropped at each step, forcing the network to learn redundant representations and not rely on any single neuron's activation.</p>
+        <p>Without dropout, with only 380 training samples and 50×2 = 100 LSTM units, the model could memorize the training sequences instead of learning general patterns — this is overfitting. The close convergence of training and validation loss curves confirms dropout worked: no significant gap between them emerged over 50 epochs.</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">Why use MSE as the loss function rather than MAE?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p><strong>MSE</strong> penalizes large errors quadratically — a prediction that is 2 units off contributes 4× more to the loss than one that is 1 unit off. This is desirable when large errors are particularly costly, and it produces smoother gradients that help the optimizer converge.</p>
+        <p><strong>MAE</strong> penalizes all errors linearly and is more robust to outliers but has a non-differentiable point at zero that can complicate gradient-based optimization. MSE is the standard default for regression with neural networks. Note that we still report MAE as an evaluation metric after training, because it is more interpretable (same units as the target variable).</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">How does the 4-week forecast work step by step?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p>This is a <strong>recursive (autoregressive) multi-step forecast</strong>:</p>
+        <ul>
+          <li>Start with the last 12 real data points from the dataset (scaled to [0,1])</li>
+          <li>Feed into LSTM → get predicted value ŷ_{t+1}</li>
+          <li>Append ŷ_{t+1} to the window, drop the oldest value → new window is [t₂…t₁₂, ŷ_{t+1}]</li>
+          <li>Repeat: predict ŷ_{t+2}, ŷ_{t+3}, ŷ_{t+4}</li>
+          <li>Inverse-transform all 4 predictions back to % scale</li>
+        </ul>
+        <p>The key limitation: each step uses a <em>prediction</em> as input rather than the true value. Errors in step 1 propagate into step 2, and so on. This is why forecast uncertainty grows with horizon length.</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">What is the difference between LSTM and a standard feedforward neural network for this task?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p>A feedforward network treats each input independently — it has no internal state and no concept of order. You could pass the 12 unemployment values as a flat 12-element vector, but the network would treat position 1 and position 12 symmetrically, ignoring the temporal direction and sequential dependencies.</p>
+        <p>An LSTM processes the values <strong>in sequence</strong>, updating its hidden state hₜ and cell state Cₜ at each step. This means the network inherently understands that t₁₂ is "more recent" than t₁ and can maintain information about trends unfolding across the 12-step window. The cell state is essentially a learnable "memory buffer" that persists across the whole sequence — impossible in a feedforward architecture.</p>
+      </div></div>
+    </div>
+
+    <div class="qa-block">
+      <div class="qa-q" onclick="toggleQA(this)">
+        <span class="qmark">Q</span>
+        <span class="qtext">Why use the additive decomposition model and not multiplicative?</span>
+        <span class="toggle">+</span>
+      </div>
+      <div class="qa-a"><div class="qa-a-inner">
+        <p><strong>Additive model:</strong> Observed = Trend + Seasonal + Residual. Appropriate when the seasonal fluctuation is roughly <em>constant in magnitude</em> regardless of the trend level.</p>
+        <p><strong>Multiplicative model:</strong> Observed = Trend × Seasonal × Residual. Appropriate when seasonal swings grow proportionally as the series level increases (common in revenue or sales data).</p>
+        <p>For unemployment rate, the seasonal cycle (±0.25 pp) is consistent regardless of whether the baseline is 4% or 14%. This is constant-magnitude seasonality — additive is the correct choice. A multiplicative model would imply that seasonal swings were 3× larger during the COVID peak (14%), which is empirically incorrect.</p>
+      </div></div>
+    </div>
+
+  </section>
+
+</main>
+
+<footer>
+  Neural Network Study Guide · Mendel University in Brno · FBE 2025/2026 · Le Minh Khoi Vu, Quoc Khanh Huynh
+</footer>
+
+<script>
+  function toggleQA(el) {
+    el.closest('.qa-block').classList.toggle('open');
+  }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); } });
+  }, { threshold: 0.07 });
+  document.querySelectorAll('section').forEach(s => io.observe(s));
+</script>
+</body>
+</html>
